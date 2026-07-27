@@ -112,7 +112,7 @@ app.post('/api/info', async (req, res) => {
     noCheckCertificates: true,
     noWarnings: true,
     preferFreeFormats: true,
-    format: '18/best',
+    format: 'best',
     cookies: cookiesPath,
     noPlaylist: true, // 👈 কমা দেওয়া নিশ্চিত করা হলো
     
