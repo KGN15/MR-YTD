@@ -14,11 +14,23 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
+// ----------------------------------------------------
+// Cookies Setup Fix
+// ----------------------------------------------------
 const cookiesPath = path.join('/tmp', 'cookies.txt');
+let hasValidCookies = false;
 
 if (process.env.YOUTUBE_COOKIES_BASE64) {
-    const decodedCookies = Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf-8');
-    fs.writeFileSync(cookiesPath, decodedCookies);
+    try {
+        const decodedCookies = Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf-8');
+        fs.writeFileSync(cookiesPath, decodedCookies);
+        hasValidCookies = true;
+        console.log('YouTube Cookies setup successful at:', cookiesPath);
+    } catch (err) {
+        console.error('Failed to setup Youtube Cookies:', err.message);
+    }
+} else if (fs.existsSync(path.join(__dirname, 'cookies.txt'))) {
+    hasValidCookies = true;
 }
 
 // ----------------------------------------------------
@@ -26,8 +38,7 @@ if (process.env.YOUTUBE_COOKIES_BASE64) {
 // ----------------------------------------------------
 const MONGO_URI = process.env.MONGO_URI;
 
-// MongoDB URL থাকলে কানেক্ট করবে, না থাকলে অ্যাপ ক্র্যাশ হবে না
-if (process.env.MONGO_URI) {
+if (MONGO_URI) {
     mongoose.connect(MONGO_URI)
         .then(() => console.log('MongoDB Connected Successfully!'))
         .catch(err => console.error('MongoDB Connection Error:', err.message));
@@ -52,7 +63,7 @@ const downloadLogSchema = new mongoose.Schema({
 const DownloadLog = mongoose.model('DownloadLog', downloadLogSchema);
 
 // ----------------------------------------------------
-// ২. ব্যাকগ্রাউন্ড লগার ফংশন (Non-blocking)
+// ২. ব্যাকগ্রাউন্ড লগার ফাংশন (Non-blocking)
 // ----------------------------------------------------
 async function logDownloadInBackground(req, rawTitle, videoUrl, formatId) {
     if (!process.env.MONGO_URI && mongoose.connection.readyState !== 1) return;
@@ -94,8 +105,29 @@ async function logDownloadInBackground(req, rawTitle, videoUrl, formatId) {
     }
 }
 
+// Helper to get yt-dlp flags
+function getBaseYtdlpOptions() {
+    const activeCookiesPath = fs.existsSync(cookiesPath) 
+        ? cookiesPath 
+        : (fs.existsSync(path.join(__dirname, 'cookies.txt')) ? path.join(__dirname, 'cookies.txt') : null);
+
+    const options = {
+        noCheckCertificates: true,
+        noWarnings: true,
+        preferFreeFormats: true,
+        extractorArgs: 'youtube:player_client=android,ios,mweb,web',
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36'
+    };
+
+    if (activeCookiesPath) {
+        options.cookies = activeCookiesPath;
+    }
+
+    return options;
+}
+
 // ----------------------------------------------------
-// ৩. এপিআই রুটসমূহ (With Bot Bypass Flags)
+// ৩. এপিআই রুটসমূহ
 // ----------------------------------------------------
 
 app.post('/api/info', async (req, res) => {
@@ -106,25 +138,12 @@ app.post('/api/info', async (req, res) => {
     }
 
     try {
-        // ইউটিউব বট ব্লক বাইপাস করার জন্য বিশেষ প্লেয়ার ইমিটেশন
         const options = {
-    dumpSingleJson: true,
-    noCheckCertificates: true,
-    noWarnings: true,
-    preferFreeFormats: true,
-    format: 'b/best/bestvideo+bestaudio/best',
-    cookies: cookiesPath,
-    noPlaylist: true, // 👈 কমা দেওয়া নিশ্চিত করা হলো
-    
-    // Android/iOS অ্যাপের ক্লায়েন্ট ব্যবহার করে রিকোয়েস্ট
-    extractorArgs: 'youtube:player_client=android,ios,mweb',
-    userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'
-};
-
-        // যদি cookies.txt ফাইল থাকে, তবে তা ব্যবহার করবে
-        if (fs.existsSync(path.join(__dirname, 'cookies.txt'))) {
-            options.cookies = path.join(__dirname, 'cookies.txt');
-        }
+            ...getBaseYtdlpOptions(),
+            dumpSingleJson: true,
+            format: 'b/best/bestvideo+bestaudio/best',
+            noPlaylist: true
+        };
 
         const data = await ytDlp(url, options);
 
@@ -154,7 +173,7 @@ app.post('/api/info', async (req, res) => {
 
     } catch (error) {
         console.error('Error fetching video info:', error.message);
-        res.status(500).json({ error: 'ভিডিওর তথ্য আনা সম্ভব হয়নি। লিঙ্কটি আবার ট্রাই করুন।' });
+        res.status(500).json({ error: 'ভিডিওর তথ্য আনা সম্ভব হয়নি। কুকিজ আপডেট বা লিঙ্কটি আবার ট্রাই করুন।' });
     }
 });
 
@@ -164,7 +183,7 @@ app.get('/api/download', (req, res) => {
     const rawTitle = req.query.title || 'video';
 
     if (!videoUrl || !formatId) {
-        return res.status(400).send('প্রয়োজনীয় তথ্য অনুপস্থিত');
+        return res.status(400).send('প্রয়োজনীয় তথ্য অনুপস্থিত');
     }
 
     logDownloadInBackground(req, rawTitle, videoUrl, formatId);
@@ -177,18 +196,12 @@ app.get('/api/download', (req, res) => {
         `attachment; filename="${encodedFilename}.mp4"; filename*=UTF-8''${encodedFilename}.mp4`
     );
 
-    // 🔴 মূল সমাধান: formatId দিয়ে রিকুয়েস্ট করা ফাইলটাই সরাসরি প্রসেস ছাড়া নামানো (No Re-encoding)
-    // format_sort ব্যবহার করলে এটি অহেতুক ফাইল সাইজ বাড়াবে না
     const options = {
+        ...getBaseYtdlpOptions(),
         format: `${formatId}[ext=mp4]+ba[ext=m4a]/best[ext=mp4]/best`, 
         output: '-',
-        recodeVideo: 'mp4', // প্রসেসিং ফাস্ট করার জন্য
-        extractorArgs: 'youtube:player_client=android,ios,web'
+        recodeVideo: 'mp4'
     };
-
-    if (fs.existsSync(path.join(__dirname, 'cookies.txt'))) {
-        options.cookies = path.join(__dirname, 'cookies.txt');
-    }
 
     const subprocess = ytDlp.exec(videoUrl, options);
     subprocess.stdout.pipe(res);
@@ -197,6 +210,7 @@ app.get('/api/download', (req, res) => {
         console.error(`yt-dlp stderr: ${data.toString()}`);
     });
 });
+
 app.get('/admin/logs-secret-123', async (req, res) => {
     try {
         if (mongoose.connection.readyState !== 1) {
