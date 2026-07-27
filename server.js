@@ -14,6 +14,13 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
+const cookiesPath = path.join('/tmp', 'cookies.txt');
+
+if (process.env.YOUTUBE_COOKIES_BASE64) {
+    const decodedCookies = Buffer.from(process.env.YOUTUBE_COOKIES_BASE64, 'base64').toString('utf-8');
+    fs.writeFileSync(cookiesPath, decodedCookies);
+}
+
 // ----------------------------------------------------
 // ১. MongoDB কানেকশন
 // ----------------------------------------------------
@@ -105,8 +112,12 @@ app.post('/api/info', async (req, res) => {
             noCheckCertificates: true,
             noWarnings: true,
             preferFreeFormats: true,
+            format: '18/best',
+            cookies: cookiesPath,
             noplaylist: true,
             // Android/iOS অ্যাপের মাধ্যমে ফাইল চাওয়া যাতে Bot না ভাবে
+            extractorArgs: 'youtube:player_client=mweb,ios',
+            userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
             extractorArgs: 'youtube:player_client=android,ios,web',
             userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'
         };
