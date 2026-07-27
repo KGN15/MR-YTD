@@ -108,19 +108,18 @@ app.post('/api/info', async (req, res) => {
     try {
         // ইউটিউব বট ব্লক বাইপাস করার জন্য বিশেষ প্লেয়ার ইমিটেশন
         const options = {
-            dumpSingleJson: true,
-            noCheckCertificates: true,
-            noWarnings: true,
-            preferFreeFormats: true,
-            format: '18/best',
-            cookies: cookiesPath,
-            noplaylist: true,
-            // Android/iOS অ্যাপের মাধ্যমে ফাইল চাওয়া যাতে Bot না ভাবে
-            extractorArgs: 'youtube:player_client=mweb,ios',
-            userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
-            extractorArgs: 'youtube:player_client=android,ios,web',
-            userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'
-        };
+    dumpSingleJson: true,
+    noCheckCertificates: true,
+    noWarnings: true,
+    preferFreeFormats: true,
+    format: '18/best',
+    cookies: cookiesPath,
+    noPlaylist: true, // 👈 কমা দেওয়া নিশ্চিত করা হলো
+    
+    // Android/iOS অ্যাপের ক্লায়েন্ট ব্যবহার করে রিকোয়েস্ট
+    extractorArgs: 'youtube:player_client=android,ios,mweb',
+    userAgent: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36'
+};
 
         // যদি cookies.txt ফাইল থাকে, তবে তা ব্যবহার করবে
         if (fs.existsSync(path.join(__dirname, 'cookies.txt'))) {
