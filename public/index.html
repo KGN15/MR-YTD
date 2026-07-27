@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MR-YTD | High-Speed YouTube Downloader</title>
+    
+    <!-- Google Fonts: Poppins & Hind Siliguri -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS with custom configuration -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'Hind Siliguri', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: '#EF4444', // Red-500
+                        bg_dark: '#0A0E17',
+                        card_dark: '#161C2C',
+                        slate_custom: '#94A3B8',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Custom UI Enhancements */
+        body {
+            background-color: #0A0E17;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .premium-input {
+            transition: all 0.3s ease;
+        }
+        
+        .premium-input:focus {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+        }
+
+        .download-btn {
+            background: linear-gradient(135deg, #EF4444 0%, #B91C1C 100%);
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
+        }
+
+        .download-btn:active {
+            transform: scale(0.97);
+        }
+        
+        /* Glassmorphism look for the card */
+        .glass-card {
+            background: rgba(22, 28, 44, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        /* Smooth fade-in for results */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        /* Prevent zooming on input focus in iOS */
+        input[type="text"] {
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body class="font-sans text-white min-h-screen">
+
+    <!-- Container -->
+    <div class="container mx-auto px-4 py-8 md:py-12 flex flex-col items-center">
+        
+        <!-- Header & Logo -->
+        <header class="w-full max-w-4xl flex items-center justify-between mb-10 md:mb-16">
+            <div class="flex items-center gap-2">
+                <span class="text-brand text-4xl font-bold tracking-tighter">▶</span>
+                <h1 class="text-3xl font-bold tracking-tighter text-white">MR<span class="text-brand">-YTD</span></h1>
+            </div>
+            <div class="text-slate_custom text-xs hidden sm:block">Fast • Audio+Video • No Ads</div>
+        </header>
+
+        <!-- Main Downloader Section -->
+        <main class="w-full max-w-3xl glass-card rounded-3xl p-6 sm:p-8 md:p-10 shadow-2xl mb-12">
+            
+            <!-- Input Area -->
+            <div class="mb-10 text-center">
+                <h2 class="text-2xl sm:text-3xl font-bold mb-3 text-white">ডাউনলোড করুন অডিও সহ</h2>
+                <p class="text-slate_custom text-sm mb-8">ভিডিও বা শেয়ার লিঙ্কটি নিচের বক্সে পেস্ট করুন</p>
+                
+                <div class="relative flex flex-col sm:flex-row gap-4">
+                    <input 
+                        type="text" 
+                        id="videoUrl" 
+                        placeholder="https://youtu.be/..." 
+                        class="w-full p-4 pl-12 rounded-full bg-card_dark premium-input border border-slate-700 focus:border-brand focus:outline-none text-white placeholder-slate-600 shadow-inner"
+                    >
+                    <!-- Small Youtube Icon inside input -->
+                    <span class="absolute left-4 top-[17px] text-slate-600 text-xl">▶</span>
+
+                    <button 
+                        onclick="fetchVideoInfo()" 
+                        id="searchBtn"
+                        class="w-full sm:w-auto px-8 py-4 rounded-full download-btn font-semibold text-white shadow-lg flex justify-center items-center gap-2 whitespace-nowrap"
+                    >
+                        <span id="btnText">এনালাইজ লিঙ্ক</span>
+                        <!-- Minimal Loading Spinner -->
+                        <span id="btnSpinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-white"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Section (Initialy Hidden) -->
+            <div id="result" class="hidden border-t border-slate-700/50 pt-10 fade-in">
+                <div class="grid md:grid-cols-2 gap-8 items-center">
+                    
+                    <!-- Thumbnail & Info -->
+                    <div class="space-y-4">
+                        <div class="relative rounded-2xl overflow-hidden shadow-2xl aspect-video border border-slate-700/50">
+                            <img id="thumb" class="w-full h-full object-cover" src="" alt="Thumbnail">
+                            <span id="duration" class="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded"></span>
+                        </div>
+                        <h3 id="videoTitle" class="text-base font-medium text-white line-clamp-2 Hind-Siliguri"></h3>
+                    </div>
+
+                    <!-- Download Options -->
+                    <div class="bg-card_dark/60 rounded-2xl p-6 border border-slate-700/50">
+                        <p class="text-xs text-slate_custom uppercase tracking-wider font-semibold mb-5">ডাউনলোড কোয়ালিটি বেছে নিন (অডিও সহ):</p>
+                        <div id="qualityButtons" class="flex flex-col gap-3">
+                            <!-- Dynamic Quality Buttons will appear here -->
+                        </div>
+                        <p class="text-[11px] text-slate-600 mt-5 text-center">সার্ভার ৭২০পি পর্যন্ত অডিও+ভিডিও ফাইল সরাসরি ডাউনলোড করবে।</p>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="w-full max-w-4xl text-center text-slate-700 text-xs mt-auto">
+            <p>© 2024 MR-YTD | Developed by Mashudur Rahman (Mahir)</p>
+            <p class="mt-1">লোকাল সার্কেল ও বন্ধুদের ব্যবহারের জন্য।</p>
+        </footer>
+
+    </div>
+
+    <script>
+        async function fetchVideoInfo() {
+            const urlInput = document.getElementById('videoUrl');
+            const url = urlInput.value.trim();
+            
+            const searchBtn = document.getElementById('searchBtn');
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+            
+            const result = document.getElementById('result');
+
+            if (!url) {
+                urlInput.classList.add('border-brand');
+                setTimeout(() => urlInput.classList.remove('border-brand'), 1000);
+                alert('দয়া করে একটি লিঙ্ক প্রবেশ করান!');
+                return;
+            }
+
+            // Start Loading state
+            searchBtn.disabled = true;
+            btnText.innerText = "প্রসেস হচ্ছে...";
+            btnSpinner.classList.remove('hidden');
+            btnText.classList.add('opacity-70');
+            result.classList.add('hidden'); // Hide previous result
+
+            try {
+                const response = await fetch('/api/info', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Update UI with video data
+                document.getElementById('thumb').src = data.thumbnail;
+                document.getElementById('videoTitle').innerText = data.title;
+                document.getElementById('duration').innerText = data.duration;
+
+                const buttonsContainer = document.getElementById('qualityButtons');
+                buttonsContainer.innerHTML = ''; // Clear old buttons
+
+                // Create Premium look Buttons for each quality
+                data.formats.forEach((format, index) => {
+                    const downloadUrl = `/api/download?url=${encodeURIComponent(url)}&formatId=${format.formatId}&title=${encodeURIComponent(data.title)}`;
+                    
+                    const btn = document.createElement('a');
+                    btn.href = downloadUrl;
+                    btn.target = '_blank'; // Open in new tab to start download
+                    
+                    // Button style
+                    btn.className = 'w-full bg-slate-800 hover:bg-slate-700 transition flex items-center justify-between px-5 py-3.5 rounded-xl text-sm font-semibold border border-slate-700 shadow-md group';
+                    
+                    // Button inner HTML
+                    btn.innerHTML = `
+                        <span class="flex items-center gap-3">
+                            <span class="text-brand">▼</span>
+                            <span>MP4 ${format.resolution}p</span>
+                        </span>
+                        <span class="text-slate-600 group-hover:text-white transition text-xs">অডিও সহ</span>
+                    `;
+                    
+                    buttonsContainer.appendChild(btn);
+                });
+
+                // Smoothly show result
+                result.classList.remove('hidden');
+
+            } catch (err) {
+                console.error(err);
+                alert('কোথাও কোনো সমস্যা হয়েছে। আবার চেষ্টা করুন বা অন্য একটি লিঙ্ক দিন।');
+            } finally {
+                // End Loading state
+                searchBtn.disabled = false;
+                btnText.innerText = "এনালাইজ লিঙ্ক";
+                btnSpinner.classList.add('hidden');
+                btnText.classList.remove('opacity-70');
+            }
+        }
+    </script>
+</body>
+</html>
